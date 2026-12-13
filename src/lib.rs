@@ -9,4 +9,5 @@ mod ssh;
 pub mod terminal;
 pub mod ui;
 pub mod upload;
+pub mod web;
 mod wire;
