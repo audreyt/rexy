@@ -190,11 +190,13 @@ function createStore() {
     }
     if (['tabs', 'sessions'].includes(panel)) return places;
     for (const [pref, names] of Object.entries({ posture: ['Auto', 'Cover', 'Unfolded', 'Tabletop', 'Desktop'],
-      theme: ['Rexy Dark', 'True AMOLED Black', 'Rexy Light'] })) names.forEach((title, i) => {
-      const value = pref === 'theme' ? ['dark', 'amoled', 'light'][i] : i ? title.toLowerCase() : null;
-      settings.push(row(`${pref}:${value}`, pref === 'theme' ? 'Theme' : 'Posture', title,
-        () => ctx.prefer({ [pref]: value }), '', prefs[pref] === value ? 'Selected' : ''));
-    });
+      theme: ['Rexy Dark', 'True AMOLED Black', 'Rexy Light'], network: ['LAN, then WARP', 'LAN', 'WARP'] }))
+      names.forEach((title, i) => {
+        const value = { theme: ['dark', 'amoled', 'light'], network: ['auto', 'lan', 'warp'] }[pref]?.[i]
+          ?? (i ? title.toLowerCase() : null);
+        settings.push(row(`${pref}:${value}`, { posture: 'Posture', theme: 'Theme', network: 'Network' }[pref], title,
+          () => ctx.prefer({ [pref]: value }), '', prefs[pref] === value ? 'Selected' : ''));
+      });
     if (panel === 'settings') return settings;
     const extra = { settings: 'Settings', upload: 'Upload', fit: 'Fit here', 'client.find.open': 'Find',
       'pane.paste': 'Paste', 'pane.copy': 'Copy', 'client.sidebar.activity.toggle': 'Activity', 'client.activity.peek': 'Peek' };

@@ -36,6 +36,7 @@ pub fn get(path: &str) -> Option<(&'static str, &'static [u8])> {
         "/src/input-ime.js" => (JS, include_bytes!("../../web/src/input-ime.js")),
         "/src/command-deck.js" => (JS, include_bytes!("../../web/src/command-deck.js")),
         "/src/overlays.js" => (JS, include_bytes!("../../web/src/overlays.js")),
+        "/src/network.js" => (JS, include_bytes!("../../web/src/network.js")),
         _ => return None,
     })
 }
@@ -70,6 +71,7 @@ mod tests {
             "/src/input-ime.js",
             "/src/command-deck.js",
             "/src/overlays.js",
+            "/src/network.js",
         ] {
             let (kind, bytes) = get(path).unwrap_or_else(|| panic!("missing {path}"));
             assert!(!kind.is_empty() && !bytes.is_empty(), "empty asset {path}");

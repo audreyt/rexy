@@ -71,6 +71,16 @@ default, generates a random 43-character secret (or uses `--token SECRET`, 1 to
   Command Deck with sticky modifiers and symbol pad on the lower half), and
   **Desktop** (USB-C display with full rail). Pass `?posture=cover|unfolded|tabletop|desktop`
   and `?theme=dark|amoled|light` to preview any layout or theme.
+- **Home network, then WARP.** Bound to every address (`--listen [::]:7420`), the
+  bridge finds its own addresses on the home network and on the Cloudflare WARP
+  mesh, and prints a pairing link for each. A paired page carries a single-use
+  pass to each other address, so **Settings › Network** moves it between them
+  without pairing again: **LAN, then WARP** (the default) leaves the home network
+  for WARP when the bridge stops answering there, and **LAN** or **WARP** holds
+  to one. A page on WARP cannot ask a home address whether it answers, as the
+  browser keeps public pages from private addresses, so it returns to the LAN when
+  you choose it. The phone needs WARP enrolled in the same organization, and the
+  firewall must let the port in from both.
 
 The sidebar lists that server, then every host it knows of. **Add Remote Host…** in the command palette adds one, typed as `rex hosts add` takes it: `studio ssh://studio`. Right-click a server's name to change or remove it; a host declared in `init.lua` is changed there. A server that cannot be reached is retried, so the window can be opened before the server is up. `ssh://` needs `rex` on the other machine and an `ssh` that connects without prompting.
 

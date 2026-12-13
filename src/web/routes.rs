@@ -4,7 +4,7 @@
 use std::{
     net::SocketAddr,
     sync::{Arc, atomic::Ordering},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
@@ -37,7 +37,8 @@ pub(super) async fn serve(
     shared: Arc<Shared>,
     _slot: OwnedSemaphorePermit,
 ) {
-    let loopback = peer.ip().is_loopback();
+    // A listener on [::] meets IPv4 peers as mapped IPv6 addresses.
+    let loopback = peer.ip().to_canonical().is_loopback();
     let flow = match http::read_head(&mut stream).await {
         Ok(head) => route(&mut stream, head, &shared, loopback).await,
         Err(failure) => Err(failure),
@@ -79,7 +80,7 @@ async fn guarded(
     auth::same_origin(&head, loopback, needed)?;
     let cap = match (head.method.as_str(), head.path.as_str()) {
         ("POST", "/api/action") => MAX_MESSAGE_BYTES,
-        ("GET", _) => 0,
+        ("GET", _) | ("POST", "/api/handoff") => 0,
         _ => MAX_UPLOAD_BYTES,
     };
     sized(&head, cap)?;
@@ -87,6 +88,17 @@ async fn guarded(
         ("GET", "/api/state") => {
             bare(&head)?;
             Reply::new(200, Some(JSON), Body::Shared(shared.latest.borrow().state.clone()))
+        }
+        ("GET", "/api/routes") => {
+            bare(&head)?;
+            let routes: Vec<Value> = shared.routes.iter().map(|route| route.json()).collect();
+            Reply::json(200, &json!({"routes": routes}))
+        }
+        ("POST", "/api/handoff") => {
+            bare(&head)?;
+            let pass = shared.passes.issue(Instant::now());
+            let pass = pass.map_err(|_| Failure::new(Code::Internal, "Cannot draw a pass"))?;
+            Reply::json(200, &json!({"pass": pass}))
         }
         ("POST", "/api/action") => action(stream, &mut head, shared).await?,
         ("POST", "/api/upload") => media::upload(stream, &mut head, shared).await?,
@@ -204,7 +216,10 @@ async fn public(
     let (kind, bytes) = assets::get(&head.path).ok_or_else(|| Failure::missing("file"))?;
     let reply = Reply::new(200, Some(kind), Body::Static(bytes)).public();
     match kind.starts_with("text/html") {
-        true => Ok(reply.header("Content-Security-Policy", response::policy(authority))),
+        true => {
+            let policy = response::policy(authority, &shared.routes);
+            Ok(reply.header("Content-Security-Policy", policy))
+        }
         false => Ok(reply),
     }
 }
@@ -251,9 +266,16 @@ async fn pair(
     }
     let body = http::body(stream, head, length as usize, JSON_TIME).await?;
     let value: Value = serde_json::from_slice(&body).map_err(|_| Failure::bad("Malformed JSON"))?;
-    let token = decode::text(&decode::object(&value, &["token"])?["token"])?;
-    if !shared.secret.matches(&token) {
-        return Err(Failure::new(Code::Unauthorized, "That is not the bridge's token"));
+    // A page that came from another of the bridge's addresses pairs with its pass.
+    if let Ok(fields) = decode::object(&value, &["pass"]) {
+        if !shared.passes.redeem(&decode::text(&fields["pass"])?, Instant::now()) {
+            return Err(Failure::new(Code::Unauthorized, "That pass has been used or has expired"));
+        }
+    } else {
+        let token = decode::text(&decode::object(&value, &["token"])?["token"])?;
+        if !shared.secret.matches(&token) {
+            return Err(Failure::new(Code::Unauthorized, "That is not the bridge's token"));
+        }
     }
     Ok(Reply::json(200, &json!({"ok": true})).header("Set-Cookie", shared.secret.cookie()))
 }

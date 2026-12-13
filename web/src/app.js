@@ -5,21 +5,23 @@ import { mountTerminal } from './terminal-canvas.js';
 import { mountIME } from './input-ime.js';
 import { mountDeck } from './command-deck.js';
 import { mountOverlays } from './overlays.js';
+import { createNetwork } from './network.js';
 
 const root = document.documentElement, $ = id => document.getElementById(id);
 const url = new URL(location.pathname + location.search, location.origin), fragment = new URLSearchParams(location.hash.slice(1));
 if (location.hash) history.replaceState(null, '', url);
 const store = createStore(), views = new Map();
-const prefs = { posture: null, theme: 'dark', font: 15, rail: true };
+const prefs = { posture: null, theme: 'dark', font: 15, rail: true, network: 'auto' };
 const model = { prefs, phase: 'connecting', overlay: null, modifiers: 0, preedit: '' };
 const key = t => JSON.stringify([t.host, t.pane]);
 const by = (list, id) => list?.find(item => item.id === id);
-let raf, sample, scope, synced, section = 'sessions', navState, previous;
+let raf, sample, scope, synced, section = 'sessions', navState, previous, learned, away;
 function schedule(patch) {
   Object.assign(model, patch);
   raf ||= requestAnimationFrame(render);
 }
 const transport = createTransport({ onMessage, onPhase, onError: text => ctx.notice(text, 'error') });
+const network = createNetwork({ api: transport.api });
 function read() {
   const { state, frames, peer } = store.read(), a = state?.active;
   const target = state?.peek ?? (a?.pane ? { host: a.host, pane: a.pane } : null);
@@ -64,6 +66,18 @@ function onPhase(phase) {
     for (const id of ['toasts', 'transfers', 'rail-list', 'tab-list', 'companions', 'results']) $(id).replaceChildren();
   }
   scope = 'tab';
+  if (phase === 'live') {
+    clearTimeout(away);
+    away = null;
+    // Passes live as long as the bridge does, so each connection draws them afresh.
+    learned ||= network.learn().then(() => {
+      schedule();
+      return network.settle(prefs.network, { stay: fragment.has('stay') });
+    }).catch(() => { /* the page stays where it is */ }).finally(() => { learned = null; });
+  } else if (phase === 'offline') away ||= setTimeout(() => {
+    away = null;
+    network.fallback(prefs.network);
+  }, 4000);
   schedule({ phase, overlay: phase === 'live' ? model.overlay : null });
 }
 function prefer(patch, save = true) {
@@ -81,6 +95,7 @@ function prefer(patch, save = true) {
     } catch { ctx.notice('Preferences available for this window only', 'info'); }
   }
   if (url.href !== location.href) history.replaceState(history.state, '', url);
+  if (save && 'network' in patch) network.settle(prefs.network, { chosen: true });
   if (sample) layout(sample);
 }
 function layout(next) {
@@ -204,7 +219,7 @@ function render() {
     : !s ? { op: 'create_session', name: null } : { op: 'create_tab', session: s.id });
   if (t && navState !== state) navigation(state, h, s, t);
   const bits = ['Ctrl', 'Alt', 'Super'].filter((_, i) => modifiers & (2 << i));
-  $('indicators').textContent = [screen?.scrollOffset ? `↑ ${screen.scrollOffset}` : '', ...bits,
+  $('indicators').textContent = [screen?.scrollOffset ? `↑ ${screen.scrollOffset}` : '', ...bits, network.kind(),
     peer === state?.sizeOwner ? 'Connected' : 'Mirror'].filter(Boolean).join(' · ');
   if (live && (!overlay || overlay === 'peek') && state.questions.length) ctx.open('question');
   else if (live && !overlay && state.peek && state.peek !== previous) ctx.open('peek', state.peek);
@@ -213,8 +228,8 @@ function render() {
   terminals(state, t);
   for (const mount of [ime, deck, overlays, ...views.values()]) mount.update();
 }
-function launch(token = null) {
-  transport.start(token).catch(e => { if (e.name !== 'AbortError') ctx.notice(e.message, 'error'); });
+function launch(credential = null) {
+  transport.start(credential).catch(e => { if (e.name !== 'AbortError') ctx.notice(e.message, 'error'); });
 }
 for (const name of Object.keys(prefs)) {
   let value;
@@ -234,12 +249,14 @@ for (const node of document.querySelectorAll('[data-section]')) node.onclick = (
 $('fold-rail').onclick = () => prefer({ rail: !prefs.rail });
 $('pair-form').onsubmit = event => {
   event.preventDefault();
-  launch($('token').value);
+  launch({ token: $('token').value });
   $('token').value = '';
 };
 const stop = watchLayout(layout);
-launch(fragment.get('token'));
+const pass = fragment.get('pass'), token = fragment.get('token');
+launch(pass ? { pass } : token ? { token } : null);
 fragment.delete('token');
+fragment.delete('pass');
 if (isSecureContext && navigator.serviceWorker) navigator.serviceWorker.register('/sw.js', { scope: '/' })
   .catch(() => ctx.notice('Offline shell unavailable', 'warning'));
 window.addEventListener('pagehide', event => {

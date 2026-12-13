@@ -1,16 +1,53 @@
 //! Who may use the bridge: whoever holds its secret, by cookie or by bearer
 //! token, asking from the bridge's own page where a browser asks.
-use std::hint::black_box;
+use std::{
+    collections::VecDeque,
+    hint::black_box,
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use url::Url;
 
 use super::{
     decode::{Code, Failure, Result},
     http::Head,
+    pair,
 };
 
 pub(super) const COOKIE: &str = "rexy_session";
 const MOST: usize = 64;
+/// How long a pass keeps, which is how long a page can be away from its other address.
+const PASS_LIFE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+/// The most passes kept at once: the oldest goes when another is drawn.
+const PASSES: usize = 16;
+
+/// Passes a paired page carries to another of the bridge's addresses, where its
+/// cookie is not sent. Each pairs one browser once, as the secret would.
+#[derive(Default)]
+pub(super) struct Passes(Mutex<VecDeque<(Secret, Instant)>>);
+
+impl Passes {
+    pub(super) fn issue(&self, now: Instant) -> anyhow::Result<String> {
+        let pass = pair::token()?;
+        let text = pass.text().to_owned();
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        held.retain(|(_, drawn)| now.duration_since(*drawn) < PASS_LIFE);
+        if held.len() == PASSES {
+            held.pop_front();
+        }
+        held.push_back((pass, now));
+        Ok(text)
+    }
+
+    /// Whether `candidate` is a pass still kept, which it is then no longer.
+    pub(super) fn redeem(&self, candidate: &str, now: Instant) -> bool {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        held.retain(|(_, drawn)| now.duration_since(*drawn) < PASS_LIFE);
+        let found = held.iter().position(|(pass, _)| pass.matches(candidate));
+        found.and_then(|at| held.remove(at)).is_some()
+    }
+}
 
 /// The secret a browser pairs with. It is never shown but on the pairing line.
 pub(super) struct Secret {

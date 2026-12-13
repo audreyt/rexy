@@ -13,6 +13,7 @@ use super::{
     auth::Secret,
     matrix::{SIZE, Symbol},
     qr,
+    reach::Route,
 };
 
 /// The light margin around a code that a scanner needs.
@@ -62,14 +63,23 @@ pub(super) fn link(authority: &str, secret: &Secret) -> String {
     format!("http://{authority}/#token={}", secret.text())
 }
 
-/// Say where the listener is and how to pair with it, with the code unless
-/// it is not wanted. The secret is written nowhere else.
-pub(super) fn announce(bound: SocketAddr, secret: &Secret, drawn: bool) -> Result<()> {
+/// Say where the listener is and how to pair with it, over each of its routes
+/// too, with the code unless it is not wanted. The secret is written nowhere else.
+pub(super) fn announce(
+    bound: SocketAddr,
+    secret: &Secret,
+    drawn: bool,
+    routes: &[Route],
+) -> Result<()> {
     let (authority, guessed) = advertised(bound);
     let link = link(&authority, secret);
     let mut out = std::io::stdout().lock();
     writeln!(out, "Listening on http://{authority}/")?;
     writeln!(out, "Pair: {link}")?;
+    for route in routes {
+        let over = if route.kind == "lan" { "LAN" } else { "WARP" };
+        writeln!(out, "Pair over {over}: {}/#token={}", route.origin, secret.text())?;
+    }
     if drawn {
         let terminal = out.is_terminal();
         for line in rows(&qr::encode(link.as_bytes())?) {

@@ -1,4 +1,4 @@
-const version = 'rexy-shell-v1';
+const version = 'rexy-shell-v2';
 const shell = new Set([
   '/index.html',
   '/manifest.webmanifest',
@@ -19,6 +19,7 @@ const shell = new Set([
   '/src/input-ime.js',
   '/src/command-deck.js',
   '/src/overlays.js',
+  '/src/network.js',
 ]);
 
 // Only this credential-free install can write to the cache.

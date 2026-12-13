@@ -120,7 +120,8 @@ pub(super) fn start(options: &Options, secret: Secret, mut colors: Theme) -> (Ru
     let home = hub.connect(home, "home".into(), true);
     hub.servers.push(home);
     hub.publish();
-    (Runner { hub, commands, notes }, Arc::new(Shared::new(secret, sender, latest)))
+    let routes = super::reach::routes(options.listen, &super::reach::interfaces());
+    (Runner { hub, commands, notes }, Arc::new(Shared::new(secret, sender, latest, routes)))
 }
 
 /// Ask the hub, and wait for its answer. A full queue is busy.

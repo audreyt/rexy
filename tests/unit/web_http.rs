@@ -1,5 +1,5 @@
 use super::*;
-use std::net::SocketAddr;
+use std::{net::SocketAddr, time::Instant};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -108,6 +108,33 @@ fn secrets_compare_every_byte_and_the_length() {
 }
 
 #[test]
+fn passes_pair_once_and_lapse() {
+    let (passes, now) = (auth::Passes::default(), Instant::now());
+    let pass = passes.issue(now).unwrap();
+    assert!(!passes.redeem(TOKEN, now));
+    assert!(passes.redeem(&pass, now) && !passes.redeem(&pass, now));
+    let old = passes.issue(now).unwrap();
+    assert!(!passes.redeem(&old, now + Duration::from_secs(31 * 24 * 60 * 60)));
+    let first = passes.issue(now).unwrap();
+    for _ in 0..16 {
+        passes.issue(now).unwrap();
+    }
+    assert!(!passes.redeem(&first, now));
+}
+
+#[test]
+fn the_page_may_ask_whether_the_bridge_answers_at_its_other_routes() {
+    let routes = [
+        reach::Route { kind: "lan", origin: "http://192.168.0.20:7420".into() },
+        reach::Route { kind: "warp", origin: "http://[2606:4700:cf1:1000::2]:7420".into() },
+    ];
+    let policy = response::policy("[::1]:7420", &routes);
+    assert!(policy.contains(
+        "connect-src 'self' ws://[::1]:7420 wss://[::1]:7420 http://192.168.0.20:7420;"
+    ));
+}
+
+#[test]
 fn only_the_exact_cookie_counts_and_never_twice() {
     assert_eq!(auth::cookie("a=1; rexy_session=abc;b=2").unwrap(), Some("abc"));
     assert_eq!(auth::cookie("xrexy_session=abc; rexy_sessions=d").unwrap(), None);
@@ -185,6 +212,35 @@ async fn pairing_trades_the_token_for_a_cookie() {
     assert_eq!(exchange(address, &post(r#"{"token":"wrong"}"#)).await.0, 401);
     assert_eq!(exchange(address, &post(r#"{"token":1}"#)).await.0, 400);
     assert_eq!(exchange(address, &post(r#"{"token":"a","more":1}"#)).await.0, 400);
+}
+
+#[tokio::test]
+async fn a_paired_page_hands_another_address_a_pass_that_pairs_once() {
+    let (address, _) = bridge().await;
+    let bearer = format!("Authorization: Bearer {TOKEN}\r\n");
+    let handoff = |extra: &str| {
+        format!("POST /api/handoff HTTP/1.1\r\nHost: 127.0.0.1\r\n{extra}Content-Length: 0\r\n\r\n")
+    };
+    assert_eq!(exchange(address, &handoff("")).await.0, 401);
+    let (status, _, body) = exchange(address, &handoff(&bearer)).await;
+    assert_eq!(status, 200);
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let pass = answer["pass"].as_str().unwrap();
+    assert_eq!(pass.len(), 43);
+    let pair = |body: String| {
+        let length = body.len();
+        format!(
+            "POST /api/auth HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {length}\r\n\r\n{body}"
+        )
+    };
+    let redeem = pair(format!(r#"{{"pass":"{pass}"}}"#));
+    let (status, head, _) = exchange(address, &redeem).await;
+    assert_eq!(status, 200);
+    assert!(head.contains(&format!("Set-Cookie: rexy_session={TOKEN}; ")));
+    assert_eq!(exchange(address, &redeem).await.0, 401);
+    assert_eq!(exchange(address, &pair(format!(r#"{{"pass":"{TOKEN}"}}"#))).await.0, 401);
+    let (status, _, body) = exchange(address, &get("/api/routes", &bearer)).await;
+    assert_eq!((status, body.as_slice()), (200, &br#"{"routes":[]}"#[..]));
 }
 
 #[tokio::test]

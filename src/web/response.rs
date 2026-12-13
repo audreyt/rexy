@@ -8,7 +8,10 @@ use tokio::{
     time::timeout,
 };
 
-use super::decode::{Code, Failure};
+use super::{
+    decode::{Code, Failure},
+    reach::Route,
+};
 use crate::terminal::Picture;
 
 /// How long writing an answer may take before the peer is given up on.
@@ -127,12 +130,16 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-/// The policy the page runs under, which lets it reach its own socket at `authority`.
-pub(super) fn policy(authority: &str) -> String {
+/// The policy the page runs under, which lets it reach its own socket at `authority`,
+/// and ask whether the bridge answers at each of its other `routes`. A policy has
+/// no way to name an IPv6 address, so those are left for the page to go to unasked.
+pub(super) fn policy(authority: &str, routes: &[Route]) -> String {
+    let named = routes.iter().filter(|route| !route.origin.contains('['));
+    let others: String = named.map(|route| format!(" {}", route.origin)).collect();
     format!(
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; \
          form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-         connect-src 'self' ws://{authority} wss://{authority}; img-src 'self' blob:; \
+         connect-src 'self' ws://{authority} wss://{authority}{others}; img-src 'self' blob:; \
          font-src 'self'; worker-src 'self'"
     )
 }

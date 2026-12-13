@@ -45,6 +45,9 @@ function createTransport({ onMessage, onPhase, onError }) {
       throw failure(0, 'disconnected', 'Cannot reach Rexy');
     }
   }
+  async function api(path, options) {
+    return (await http(path, options)).json();
+  }
   async function upload({ host, pane }, file) {
     if (file.size > 16777216) throw failure(413, 'too_large', 'Upload limit: 16 MiB (16,777,216 bytes)');
     const name = file.name;
@@ -149,16 +152,17 @@ function createTransport({ onMessage, onPhase, onError }) {
       }
     };
   }
-  async function start(token = null) {
+  // `credential` is the bridge's { token }, or the { pass } another of its addresses gave.
+  async function start(credential = null) {
     if (life.signal.aborted) return;
     end();
     const epoch = generation;
     session = new AbortController();
     change('connecting');
     try {
-      if (token !== null) {
+      if (credential !== null) {
         await http('/api/auth', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credential),
         });
       } else {
         const snapshot = await (await http('/api/state')).json();
@@ -170,7 +174,7 @@ function createTransport({ onMessage, onPhase, onError }) {
         if (error.status && error.status < 500) unpair();
         else retryLater();
       }
-      if (token === null && error.status === 401) return;
+      if (credential === null && error.status === 401) return;
       throw error;
     }
   }
@@ -183,5 +187,5 @@ function createTransport({ onMessage, onPhase, onError }) {
     life.abort();
     end();
   }
-  return { start, pair: start, send, upload, picture, stop };
+  return { start, pair: start, send, api, upload, picture, stop };
 }

@@ -20,6 +20,7 @@ mod media;
 mod pair;
 mod publish;
 mod qr;
+mod reach;
 mod requests;
 mod response;
 mod routes;
@@ -67,6 +68,10 @@ struct Shared {
     uploads: media::Ledger,
     bodies: Arc<Semaphore>,
     peers: Arc<Semaphore>,
+    /// The bridge's addresses on the home network and on WARP.
+    routes: Vec<reach::Route>,
+    /// What a page carries to another of those addresses to pair there.
+    passes: auth::Passes,
 }
 
 impl Shared {
@@ -74,6 +79,7 @@ impl Shared {
         secret: auth::Secret,
         hub: mpsc::Sender<hub::Command>,
         latest: watch::Receiver<Arc<publish::Bundle>>,
+        routes: Vec<reach::Route>,
     ) -> Self {
         Self {
             secret,
@@ -83,6 +89,8 @@ impl Shared {
             uploads: media::Ledger::default(),
             bodies: Arc::new(Semaphore::new(BODIES)),
             peers: Arc::new(Semaphore::new(PEERS)),
+            routes,
+            passes: auth::Passes::default(),
         }
     }
 }
@@ -101,8 +109,9 @@ pub fn serve(options: Options) -> Result<()> {
 async fn run(options: Options, secret: auth::Secret) -> Result<()> {
     let listener = TcpListener::bind(options.listen).await;
     let listener = listener.with_context(|| format!("Cannot listen on {}", options.listen))?;
-    pair::announce(listener.local_addr()?, &secret, options.qr)?;
+    let options = Options { listen: listener.local_addr()?, ..options };
     let (hub, shared) = hub::start(&options, secret, crate::ghostty::theme());
+    pair::announce(options.listen, &shared.secret, options.qr, &shared.routes)?;
     tokio::spawn(hub.run());
     let slots = Arc::new(Semaphore::new(CONNECTIONS));
     loop {
@@ -143,3 +152,7 @@ mod web_media;
 #[cfg(test)]
 #[path = "../../tests/unit/web_frame.rs"]
 mod web_frame;
+
+#[cfg(test)]
+#[path = "../../tests/unit/web_reach.rs"]
+mod web_reach;
