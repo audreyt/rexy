@@ -136,10 +136,15 @@ fn reason(status: u16) -> &'static str {
 pub(super) fn policy(authority: &str, routes: &[Route]) -> String {
     let named = routes.iter().filter(|route| !route.origin.contains('['));
     let others: String = named.map(|route| format!(" {}", route.origin)).collect();
+    // At an IPv6 address the socket is left to 'self', which names it there too.
+    let socket = match authority.starts_with('[') {
+        true => String::new(),
+        false => format!(" ws://{authority} wss://{authority}"),
+    };
     format!(
         "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; \
          form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-         connect-src 'self' ws://{authority} wss://{authority}{others}; img-src 'self' blob:; \
+         connect-src 'self'{socket}{others}; img-src 'self' blob:; \
          font-src 'self'; worker-src 'self'"
     )
 }

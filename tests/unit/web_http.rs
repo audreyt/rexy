@@ -128,10 +128,12 @@ fn the_page_may_ask_whether_the_bridge_answers_at_its_other_routes() {
         reach::Route { kind: "lan", origin: "http://192.168.0.20:7420".into() },
         reach::Route { kind: "warp", origin: "http://[2606:4700:cf1:1000::2]:7420".into() },
     ];
-    let policy = response::policy("[::1]:7420", &routes);
+    let policy = response::policy("192.168.0.10:7420", &routes);
     assert!(policy.contains(
-        "connect-src 'self' ws://[::1]:7420 wss://[::1]:7420 http://192.168.0.20:7420;"
+        "connect-src 'self' ws://192.168.0.10:7420 wss://192.168.0.10:7420 http://192.168.0.20:7420;"
     ));
+    let policy = response::policy("[2606:4700:cf1:1000::2]:7420", &routes);
+    assert!(policy.contains("connect-src 'self' http://192.168.0.20:7420;"));
 }
 
 #[test]
