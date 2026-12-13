@@ -1,0 +1,170 @@
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/Inter.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Italic.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --view: #161619;
+  --card: #0b0b0d;
+  --popover: #26262b;
+  --ink: #ffffff;
+  --dim: #ffffffb8;
+  --faint: #ffffff99;
+  --border: #ffffff14;
+  --edge: #ffffff30;
+  --accent: #5b9cf5;
+  --fill: #3584e4;
+  --done: #57e389;
+  --waiting: #f5b02e;
+  --failed: #f66151;
+  --danger: #c01c28;
+  --selection: color-mix(in srgb, var(--accent) 40%, transparent);
+  --hover: #ffffff0c;
+  --selected: #ffffff1a;
+  --pressed: #ffffff2e;
+  --shadow: 0 4px 18px #00000060;
+  --on-fill: #000;
+  --gap: 6px;
+  --radius: 7px;
+  --hit: 44px;
+  --row: 48px;
+  --motion: 100ms ease;
+  --mono: "JetBrains Mono", monospace;
+}
+[data-theme="amoled"] {
+  --view: #000000;
+  --card: #000000;
+  --popover: #0b0b0d;
+  --ink: #f6f5f4;
+  --dim: #c3c5cc;
+  --faint: #9a9da6;
+  --border: #ffffff2a;
+  --edge: #ffffff48;
+  --accent: #76b3ff;
+  --waiting: #ffc04d;
+  --failed: #ff776c;
+  --shadow: none;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --view: #f3f5f8;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --ink: #101820;
+  --dim: #425164;
+  --faint: #566578;
+  --border: #14233326;
+  --edge: #14233347;
+  --accent: #075bb8;
+  --fill: #064b9d;
+  --done: #116337;
+  --waiting: #804900;
+  --failed: #a92222;
+  --danger: #ad1523;
+  --selection: color-mix(in srgb, var(--accent) 24%, transparent);
+  --hover: #1018200c;
+  --selected: #1018201a;
+  --pressed: #1018202e;
+  --on-fill: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion: 0s; }
+}
+@media (pointer: fine) and (hover: hover) {
+  [data-posture="desktop"] { --hit: 32px; --row: 44px; }
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
+}
+[hidden] { display: none !important; }
+html, body, #app { margin: 0; position: fixed; inset: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+body {
+  font: 400 .84375rem/1.48 Inter, sans-serif;
+  color: var(--ink);
+  background: var(--view);
+  accent-color: var(--accent);
+  -webkit-tap-highlight-color: transparent;
+}
+::selection { color: var(--ink); background: var(--selection); }
+::placeholder { color: var(--dim); opacity: 1; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.5rem; line-height: 1.25; }
+h2 { font-size: 1rem; line-height: 1.375; }
+small, [data-detail], #count { color: var(--dim); font-size: .75rem; line-height: 1rem; }
+small, h2, #crumb, #indicators, #place, #tab-list button, .pane button {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+button, input, textarea, select {
+  margin: 0;
+  padding: 7px 12px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: none;
+  border-radius: var(--radius);
+  min-height: var(--hit);
+}
+input, textarea, select {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  background: var(--card);
+  border: 1px solid var(--dim);
+  caret-color: var(--accent);
+  resize: none;
+}
+button {
+  cursor: pointer;
+  min-width: var(--hit);
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color var(--motion), color var(--motion);
+}
+@media (hover: hover) {
+  button:enabled:hover { background-color: var(--hover); }
+}
+button:disabled { color: var(--faint); cursor: default; }
+button:is([aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
+  background-color: var(--selected);
+  font-weight: 700;
+}
+button:enabled:active { background-color: var(--pressed); }
+button.primary { background: var(--fill); color: var(--on-fill); font-weight: 700; }
+button.primary:enabled:is(:hover, :active) { background: color-mix(in srgb, var(--fill), var(--ink) 12%); }
+button.primary:focus-visible { outline-color: var(--on-fill); }
+button.danger { background: var(--danger); color: white; font-weight: 700; border-radius: 99px; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; }

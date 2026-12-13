@@ -1,0 +1,173 @@
+/* p holds output, s holds the navigator or lower deck, o holds dialog controls. */
+:root {
+  --px: 0px;
+  --py: 0px;
+  --pw: 100vw;
+  --ph: 100dvh;
+  --ox: var(--px);
+  --oy: var(--py);
+  --ow: var(--pw);
+  --oh: var(--ph);
+  --rail: 196px;
+  --side: 0px;
+  --bar: 48px;
+  --nav: 0px;
+  --foot: 92px;
+}
+[data-posture="cover"] { --bar: 0px; --nav: 56px; }
+[data-posture="desktop"] { --rail: 248px; --side: var(--rail); --bar: 44px; --foot: 0px; }
+[data-posture="tabletop"] { --bar: 0px; --foot: 36px; }
+[data-posture="unfolded"], [data-posture="tabletop"]:not([data-deck="upper"]) {
+  --ox: var(--sx);
+  --oy: var(--sy);
+  --ow: var(--sw);
+  --oh: var(--sh);
+}
+[data-rail="closed"] { --rail: 52px; }
+[data-keyboard="open"] { --nav: 0px; }
+[data-posture="desktop"][data-keyboard="open"], [data-deck="upper"] { --foot: 48px; }
+[data-deck="upper"]:has(#sheet:not([hidden])) { --foot: min(72%, 420px); }
+#primary, #secondary, #deck, #gate {
+  position: absolute;
+  isolation: isolate;
+  overflow: clip;
+}
+#primary {
+  left: calc(var(--px) + var(--side));
+  top: var(--py);
+  width: calc(var(--pw) - var(--side));
+  height: var(--ph);
+  display: grid;
+  grid-template-rows: var(--bar) 1fr var(--foot) var(--nav);
+}
+#tabs, #nav, #secondary, #companion, #lip { display: none; }
+#workspace { grid-row: 2; padding: 6px; overflow: clip; }
+#panes { position: relative; width: 100%; height: 100%; overflow: clip; }
+.pane {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-radius: 9px;
+  background: var(--card);
+  overflow: clip;
+}
+.pane canvas { grid-row: 2; }
+.pane small { position: absolute; top: 50%; left: 0; width: 100%; text-align: center; pointer-events: none; }
+.pane:not([data-float]) .grip { display: none; }
+.pane button { text-align: left; min-height: 28px; padding: 4px 8px; font-size: .75rem; }
+.pane[data-active="true"] button { font-weight: bold; color: var(--accent); }
+.pane[data-float] { box-shadow: var(--shadow); border: 1px solid var(--edge); transform-origin: top left; }
+.pane[data-float] button { cursor: move; touch-action: none; }
+.grip, .divider { position: absolute; z-index: 2; touch-action: none; }
+.grip { right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+.divider[data-axis="y"] { height: 10px; margin-top: -5px; cursor: row-resize; }
+.divider[data-axis="x"] { width: 10px; margin-left: -5px; cursor: col-resize; }
+.divider:is(:hover, :active) { background: var(--selected); }
+[data-posture="desktop"] .pane { padding: 6px; }
+[data-posture="desktop"] .pane:has(button:not([hidden])) { padding-top: 0; }
+[data-posture="tabletop"] #workspace { padding-inline: 8px; }
+[data-posture="tabletop"]:not([data-deck="upper"]) #lip {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--popover);
+  border-top: 1px solid var(--edge);
+  pointer-events: none;
+}
+#lip::before, #place::before, [data-activity]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--done);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+#place::before { margin-right: 6px; }
+#indicators { margin-left: auto; flex-shrink: 0; max-width: 60%; color: var(--dim); font-size: .75rem; }
+[data-posture="cover"]:not([data-keyboard="open"]) #nav {
+  display: grid;
+  grid-row: 4;
+  grid-template-columns: repeat(5, minmax(60px, 1fr));
+  overflow: auto;
+  padding-inline: 6px;
+  box-shadow: inset 0 1px var(--border);
+}
+#nav button { display: grid; justify-items: center; gap: 3px; padding: 7px 0; font-size: .75rem; }
+#nav [data-panel="palette"] { color: var(--accent); font-weight: bold; }
+:is([data-posture="desktop"], [data-posture="unfolded"]) #tabs {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  box-shadow: inset 0 -1px var(--border);
+  overflow-x: auto;
+}
+#tabs > button { flex: none; display: grid; place-items: center; padding: 4px; }
+#tab-list { display: flex; align-items: center; flex: 1; min-width: 56px; gap: 6px; overflow-x: auto; }
+#tab-list button { flex: 0 0 auto; min-width: min(120px, 100%); max-width: 220px; }
+#tab-list [aria-current="true"] { text-decoration: underline; text-underline-offset: 5px; }
+:is([data-posture="unfolded"], [data-posture="desktop"]) #secondary {
+  display: flex;
+  gap: 6px;
+  left: var(--sx);
+  top: var(--sy);
+  width: var(--sw);
+  height: var(--sh);
+  container-type: inline-size;
+}
+[data-posture="desktop"] #secondary { width: var(--side); }
+#rail, [data-posture="unfolded"] #companion {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: var(--view);
+}
+#rail { flex: 0 0 var(--rail); border-right: 1px solid var(--edge); }
+#rail > button, #companion > button, #sections button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 48px;
+}
+#fold-rail strong { margin-right: auto; }
+#sections { display: flex; flex: none; }
+#sections button { flex: 1; height: 48px; padding: 4px; }
+#rail-list, #companions { flex: 1; overflow: auto; padding: 6px; }
+#rail-list button, #companions button {
+  width: 100%;
+  display: block;
+  min-height: var(--row);
+  text-align: left;
+  padding: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#rail-list small, #companions small { display: block; }
+#rail-list [data-group] { display: block; margin: 14px 6px 6px; }
+[data-activity]::before { width: 7px; height: 7px; margin-right: 7px; background: var(--waiting); }
+[data-activity="Working"]::before { background: var(--accent); }
+[data-activity="Done"]::before { background: var(--done); }
+[data-activity="Idle"]::before { background: var(--dim); }
+[data-rail="closed"] #rail :is(strong, span, #fold-rail svg, #rail-list > *) { display: none; }
+[data-rail="closed"] #sections { flex-direction: column; }
+[data-rail="closed"] #sections button { flex: 0 0 48px; }
+#companion { position: relative; }
+#companion .pane { top: 48px; bottom: 6px; }
+@container (width < 394px) {
+  [data-posture="unfolded"]:not([data-rail="closed"]) #rail { flex: 1; }
+  [data-posture="unfolded"]:not([data-rail="closed"]) #companion { display: none; }
+}
+@container (width < 250px) {
+  [data-posture="unfolded"] #companion { display: none; }
+  [data-posture="unfolded"] #rail { flex: 1; }
+}
+#app:has(#gate:not([hidden])) :is(#primary, #secondary, #deck),
+html:not([data-posture]) #app { visibility: hidden; }
+:root:not([data-phase="pair"]) #pair-form { display: none; }

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-phase="connecting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+  <meta name="theme-color" content="#161619">
+  <meta name="referrer" content="no-referrer">
+  <title>Rexy</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/deck.css">
+  <link rel="stylesheet" href="/styles/overlays.css">
+  <script type="module" src="/src/app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <template id="tile">
+      <section class="pane">
+        <button></button>
+        <canvas tabindex="0"></canvas>
+        <span class="grip"></span>
+        <small role="status"></small>
+      </section>
+    </template>
+    <aside id="secondary" aria-label="Navigation">
+      <nav id="rail" aria-label="Workspace">
+        <button id="fold-rail" title="Toggle sidebar" aria-label="Toggle sidebar" aria-expanded="true">
+          <img src="/icon.svg" width="32" height="32" alt=""><strong>Rexy</strong>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg>
+        </button>
+        <div id="sections">
+          <button data-section="sessions" title="Sessions" aria-label="Sessions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>
+          </button>
+          <button data-section="activity" title="Activity" aria-label="Activity">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
+          </button>
+          <button data-section="hosts" title="Hosts" aria-label="Hosts">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h2M7 16.5h2"/></svg>
+          </button>
+        </div>
+        <div id="rail-list"></div>
+        <button data-panel="settings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+      <section id="companion" aria-label="Companion">
+        <button data-panel="palette">Command Palette</button>
+        <div id="companions"></div>
+      </section>
+    </aside>
+    <main id="primary" aria-label="Terminal">
+      <nav id="tabs" aria-label="Tabs">
+        <div id="tab-list"></div>
+        <button id="new-tab" title="New Tab" aria-label="New Tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+        </button>
+        <button data-panel="palette" title="Command Palette" aria-label="Command Palette">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        </button>
+        <button data-panel="more" title="More" aria-label="More">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M5 12h.1M12 12h.1M19 12h.1"/></svg>
+        </button>
+      </nav>
+      <div id="workspace"><div id="panes"></div></div>
+      <div id="lip" role="status"><span id="crumb"></span><span id="indicators"></span></div>
+      <nav id="nav" aria-label="Terminal actions">
+        <button data-panel="sessions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></svg>Sessions
+        </button>
+        <button data-panel="tabs">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="14" height="14" rx="2"/><path d="M3 16V5q0-2 2-2h11"/></svg>Tabs
+        </button>
+        <button data-panel="palette">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8H5a3 3 0 1 1 3-3v14a3 3 0 1 1-3-3h14a3 3 0 1 1-3 3V5a3 3 0 1 1 3 3Z"/></svg>Palette
+        </button>
+        <button data-panel="peek">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Peek
+        </button>
+        <button data-panel="more">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M5 12h.1M12 12h.1M19 12h.1"/></svg>More
+        </button>
+      </nav>
+    </main>
+    <section id="gate" aria-label="Connection" hidden>
+      <div id="welcome">
+        <img src="/icon.svg" width="48" height="48" alt="Rexy">
+        <h1 id="status" role="status">Connecting…</h1>
+        <p id="reason"></p>
+        <form id="pair-form" method="post">
+          <label for="token">Pairing token</label>
+          <input type="password" id="token" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="64">
+          <button class="primary" type="submit">Pair</button>
+        </form>
+        <button class="primary" id="retry" hidden>Retry</button>
+        <div id="preferences">
+          <select id="posture" aria-label="Posture">
+            <option value="">Auto</option><option value="cover">Cover</option>
+            <option value="unfolded">Unfolded</option><option value="tabletop">Tabletop</option>
+            <option value="desktop">Desktop</option>
+          </select>
+          <select id="theme" aria-label="Theme">
+            <option value="dark">Rexy Dark</option><option value="amoled">True AMOLED Black</option>
+            <option value="light">Rexy Light</option>
+          </select>
+        </div>
+      </div>
+    </section>
+    <section id="deck" aria-label="Command Deck">
+      <div id="switches"></div>
+      <div id="tools"></div>
+      <div id="keys"></div>
+      <div id="accessory" aria-label="Terminal keys" role="group"></div>
+      <div id="input-line">
+        <button id="place" data-panel="tabs" aria-label="Current host and tab"></button>
+        <textarea id="ime" rows="1" inputmode="text" enterkeyhint="enter" aria-label="Terminal input"
+          autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+        <button data-ime title="Keyboard" aria-label="Keyboard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M8 15h8"/></svg>
+        </button>
+        <button id="submit-line" data-code="enter" data-key="&#10;">Enter</button>
+      </div>
+    </section>
+    <div id="overlays">
+      <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+        <header><h2 id="sheet-title">Command Palette</h2><button id="dismiss">Close</button></header>
+        <input id="filter" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+          aria-label="Filter or enter a value" aria-controls="results">
+        <div id="results" role="listbox" aria-labelledby="sheet-title"></div>
+        <textarea id="copy-text" aria-label="Text to copy" readonly hidden></textarea>
+        <button id="confirm" class="primary" hidden>Done</button>
+      </section>
+      <section id="find" role="search" aria-label="Find in terminal" hidden>
+        <input type="search" id="needle" placeholder="Find" aria-label="Find" autocomplete="off" spellcheck="false">
+        <span id="count" role="status"></span>
+        <button data-older title="Previous match" aria-label="Older match">↑</button>
+        <button data-newer title="Next match" aria-label="Newer match">↓</button>
+        <button data-close title="Close Find" aria-label="Close Find">×</button>
+      </section>
+      <section id="preview" aria-labelledby="preview-title" hidden>
+        <header><h2 id="preview-title">Peek</h2><button data-go>Go</button><button data-close>Close</button></header>
+        <canvas id="peek-canvas" tabindex="0" aria-label="Peek terminal"></canvas>
+      </section>
+      <input type="file" id="files" multiple hidden aria-label="Choose files to upload">
+      <div id="transfers" role="status" aria-label="Uploads"></div>
+      <div id="toasts" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</body>
+</html>

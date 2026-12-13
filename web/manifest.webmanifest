@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Rexy",
+  "short_name": "Rexy",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#161619",
+  "background_color": "#161619",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}
