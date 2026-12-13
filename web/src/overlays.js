@@ -138,7 +138,9 @@ function mountOverlays(root, ctx) {
     Object.assign(filter, { hidden: false, value: q?.value ?? (name === 'clipboard' ? selection ?? '' : ''), placeholder: q?.hint ?? 'Filter' });
     confirm.hidden = q ? !!q.choices && !q.several : !['clipboard', 'rename'].includes(name);
     confirm.textContent = q?.confirm || 'Done';
-    filter.focus();
+    // On a touch screen the keyboard would cover a list, so it rises only where typing is the point.
+    const typing = q ? !q.choices : ['clipboard', 'rename'].includes(name);
+    if (typing || !doc.defaultView?.matchMedia?.('(pointer: coarse)').matches) filter.focus();
     list(true);
   }
   function submit() {

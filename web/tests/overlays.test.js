@@ -99,6 +99,17 @@ test('all tokens must match; exact, prefix, substring and subsequence rank in th
   expect(runs).toEqual([2]);
 });
 
+test('on a touch screen a list sheet leaves the keyboard down and a typing sheet raises it', () => {
+  const { api, get } = fixture();
+  const doc = get('filter').ownerDocument;
+  doc.defaultView = { matchMedia: query => ({ matches: query === '(pointer: coarse)' }) };
+  api.open('palette');
+  expect(doc.activeElement).not.toBe(get('filter'));
+  api.close();
+  api.open('rename');
+  expect(doc.activeElement).toBe(get('filter'));
+});
+
 test('a single choice replies to its server once even with a double tap and later settlement', () => {
   const { api, rows, actions, model } = fixture({ choices });
   api.open('question');
