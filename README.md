@@ -2,6 +2,8 @@
 
 A small, fast, native Linux client for [Rex](https://www.superlogical.com/rex), built with Rust, egui and libghostty.
 
+> **This is a fork.** [audreyt/rexy-fold](https://github.com/audreyt/rexy-fold) carries Rexy past [haydn-jones/rexy](https://github.com/haydn-jones/rexy), where the desktop client comes from. It adds `rexy serve`, a browser bridge with a client made for the Google Pixel 11 Pro Fold, which reaches its servers over the home network or the Cloudflare WARP mesh. What belongs upstream goes there as a pull request; the rest stays here.
+
 ![Rexy showing a split tab: an editor, a chart drawn in the terminal and a training log, beside a sidebar of sessions on three servers](assets/screenshot.png)
 
 Every Rex server you use, with its sessions and tabs, in one window: a sidebar that tells you what each agent is doing, split panes, and a Ghostty terminal in each of them. Closing the window leaves your sessions running, and connecting never starts or installs a server.
