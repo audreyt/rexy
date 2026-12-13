@@ -89,14 +89,36 @@ fn a_window_returns_to_where_it_was_if_that_is_still_there() {
     let mut kept = fresh();
     let place = ["second".to_owned(), "c".to_owned()];
     kept.shown.insert("unix:/here".into(), place);
-    let asked = |kept: &Kept, view: &View| format!("{:?}", kept.place("unix:/here", view));
+    let asked = |kept: &Kept, view: &View| format!("{:?}", kept.place("unix:/here", view, None));
     let tab = r#"Some(SelectTab { session: "second", tab: "c" })"#;
     assert_eq!(asked(&kept, &view), tab);
     // Each server has its own place.
-    assert!(kept.place("unix:/there", &view).is_none());
+    assert!(kept.place("unix:/there", &view, None).is_none());
     // A tab that has gone leaves its session, which shows the tab the server has.
     view.sessions[1].tabs.pop();
     assert_eq!(asked(&kept, &view), r#"Some(SelectSession("second"))"#);
     view.sessions.pop();
     assert_eq!(asked(&kept, &view), "None");
+}
+
+#[test]
+fn a_requested_session_wins_but_keeps_its_own_last_tab() {
+    let session = |id: &str| Session {
+        id: id.into(),
+        tabs: vec![
+            Tab { id: "a".into(), ..Tab::default() },
+            Tab { id: "b".into(), ..Tab::default() },
+        ],
+        ..Session::default()
+    };
+    let view = View { sessions: vec![session("first"), session("drawer")], ..View::default() };
+    let mut kept = fresh();
+    let asked = |kept: &Kept, id| kept.place("unix:/here", &view, Some(id));
+    assert!(matches!(asked(&kept, "drawer"), Some(Action::SelectSession(id)) if id == "drawer"));
+    kept.shown.insert("unix:/here".into(), ["first".into(), "b".into()]);
+    assert!(matches!(asked(&kept, "drawer"), Some(Action::SelectSession(id)) if id == "drawer"));
+    assert!(
+        matches!(asked(&kept, "first"), Some(Action::SelectTab { session, tab }) if session == "first" && tab == "b")
+    );
+    assert!(asked(&kept, "gone").is_none());
 }

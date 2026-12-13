@@ -5,9 +5,10 @@ use eframe::egui;
 const HELP: &str = "\
 rexy — a minimal Rex client
 
-Usage: rexy [--server ENDPOINT]
+Usage: rexy [--server ENDPOINT] [--session ID]
 
   -S, --server  Unix socket, host name, ssh://, ws:// or wss:// Rex endpoint
+      --session Open at an existing session by its full ID
       --probe   Verify attachment and Ghostty decoding without opening a window
   -h, --help    Show this help
       --version Show version
@@ -47,6 +48,7 @@ fn default_endpoint() -> String {
 
 fn main() -> eframe::Result {
     let mut endpoint = None;
+    let mut session = None;
     let mut probe = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -56,6 +58,14 @@ fn main() -> eframe::Result {
                     eprintln!("--server requires an endpoint");
                     std::process::exit(2);
                 }));
+            }
+            "--session" => {
+                let id = args.next().filter(|id| !id.is_empty() && !id.starts_with('-'));
+                let Some(id) = id else {
+                    eprintln!("--session requires a session ID");
+                    std::process::exit(2);
+                };
+                session = Some(id);
             }
             "--probe" => probe = true,
             "--help" | "-h" => {
@@ -74,6 +84,10 @@ fn main() -> eframe::Result {
     }
     let endpoint = endpoint.unwrap_or_else(default_endpoint);
     if probe {
+        if session.is_some() {
+            eprintln!("--session opens a window and cannot be used with --probe");
+            std::process::exit(2);
+        }
         match rexy::backend::probe(endpoint, std::time::Duration::from_secs(12)) {
             Ok(summary) => println!("{summary}"),
             Err(error) => {
@@ -86,7 +100,8 @@ fn main() -> eframe::Result {
     // The window's fonts are found among this machine's, which are listed
     // while it opens.
     rexy::ui::fonts::list();
-    let remembered = rexy::ui::Remembered::load();
+    let mut remembered = rexy::ui::Remembered::load();
+    remembered.requested = session;
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Rexy")

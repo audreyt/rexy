@@ -85,20 +85,26 @@ impl Kept {
         })
     }
 
-    /// What to ask of a server to be back where the window last was on it: at the
-    /// tab, or at its session if the tab has gone. Nothing if the session has.
-    fn place(&self, server: &str, view: &View) -> Option<Action> {
-        let [session, tab] = self.shown.get(server)?.clone();
-        let held = view.sessions.iter().find(|held| held.id == session)?;
-        Some(match held.tabs.iter().any(|held| held.id == tab) {
-            true => Action::SelectTab { session, tab },
-            false => Action::SelectSession(session),
-        })
+    /// Open at the requested session, or the last one shown. Return to the
+    /// remembered tab only if it belongs to that session and is still there.
+    fn place(&self, server: &str, view: &View, requested: Option<&str>) -> Option<Action> {
+        let last = self.shown.get(server);
+        let id = requested.or_else(|| last.map(|[session, _]| session.as_str()))?;
+        let held = view.sessions.iter().find(|held| held.id == id)?;
+        if let Some([session, tab]) = last
+            && session == id
+            && held.tabs.iter().any(|held| held.id == *tab)
+        {
+            return Some(Action::SelectTab { session: session.clone(), tab: tab.clone() });
+        }
+        Some(Action::SelectSession(held.id.clone()))
     }
 }
 
 pub struct Remembered {
     pub kept: Kept,
+    /// A session to open on the home server, for this launch alone.
+    pub requested: Option<String>,
     /// As it was last saved, or read.
     saved: Kept,
     /// When to save what has changed since.
@@ -119,7 +125,7 @@ impl Remembered {
         let saved = file.and_then(|file| std::fs::read_to_string(file).ok());
         let saved = saved.and_then(|saved| serde_json::from_str(&saved).ok());
         let kept = Kept::read(&saved.unwrap_or_default());
-        Self { saved: kept.clone(), kept, due: None, directory }
+        Self { saved: kept.clone(), kept, requested: None, due: None, directory }
     }
 
     /// Save what has changed, a moment after it first did, and say how long until
@@ -164,7 +170,14 @@ impl App {
     /// it. Asked for once: if it cannot be had, the first session stands.
     pub(super) fn returning(&mut self, view: &View) -> Option<Action> {
         let address = self.servers[self.current].host.endpoints.first()?;
-        let back = self.remembered.kept.place(address, view);
+        let requested = if self.current == 0 { self.remembered.requested.take() } else { None };
+        let mut back = self.remembered.kept.place(address, view, requested.as_deref());
+        if back.is_none()
+            && let Some(id) = requested
+        {
+            self.toast.say(format!("Session {id} not found. Opening as usual."));
+            back = self.remembered.kept.place(address, view, None);
+        }
         self.remembered.kept.shown.remove(address);
         back
     }
