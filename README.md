@@ -41,11 +41,36 @@ The program icons are Superlogical's and are not in this repository. See [assets
 rexy                          # your Rex home, or else this machine's server
 rexy --server ssh://studio    # or unix:///path, ws://, wss://, or a host name
 rexy --session "$id"          # the full session_id from rex ls --json
+rexy serve                    # serve the browser client on 127.0.0.1:7420
+rexy --web --listen 0.0.0.0:7420 --no-qr
 ```
 
 `--session` opens the window at an existing session on the chosen server. If it was
 the last session shown, you get your tab back too. If the session is gone, Rexy
 tells you and opens as usual. The choice is made once, when the server connects.
+
+### Browser and Pixel Fold client
+
+`rexy serve` (or `rexy --web`) runs a single HTTP and WebSocket bridge over the
+same Rex backend and libghostty terminal workers, serving an embedded standalone
+PWA with no external dependencies or build step. It binds `127.0.0.1:7420` by
+default, generates a random 43-character secret (or uses `--token SECRET`, 1 to
+64 characters from `A-Z a-z 0-9 . _ ~ -`), and prints a pairing URL and QR code
+(omitted with `--no-qr`).
+
+- **Reachability and security.** Loopback serves only this machine. For a phone,
+  bind an explicit address on a trusted network or forward the port to phone
+  localhost; prefer HTTPS through a trusted proxy or tunnel because plain HTTP
+  carries credentials and terminal bytes in clear and PWA installation requires a
+  secure context. Pairing exchanges the token once for an `HttpOnly; SameSite=Strict`
+  cookie; the bridge acts as one shared window across paired browsers, caps
+  uploads at 16 MiB, and never embeds optional `assets/icons/*.svg` files.
+- **Foldable postures.** Built for the Google Pixel 11 Pro Fold and desktop
+  browsers: **Cover** (one-hand terminal + thumb deck), **Unfolded** (hinge-aware
+  split across viewport segments), **Tabletop** (terminal on the upper half,
+  Command Deck with sticky modifiers and symbol pad on the lower half), and
+  **Desktop** (USB-C display with full rail). Pass `?posture=cover|unfolded|tabletop|desktop`
+  and `?theme=dark|amoled|light` to preview any layout or theme.
 
 The sidebar lists that server, then every host it knows of. **Add Remote Host…** in the command palette adds one, typed as `rex hosts add` takes it: `studio ssh://studio`. Right-click a server's name to change or remove it; a host declared in `init.lua` is changed there. A server that cannot be reached is retried, so the window can be opened before the server is up. `ssh://` needs `rex` on the other machine and an `ssh` that connects without prompting.
 
@@ -100,6 +125,7 @@ Each live pane has its own Ghostty worker thread, so parsing never runs on the U
 ```sh
 ./scripts/dev test --locked
 ./scripts/dev clippy --locked --all-targets -- -D warnings
+bun test web/tests/*.test.js
 ./scripts/dev build --locked && python3 tests/smoke.py
 ```
 
