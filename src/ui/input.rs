@@ -214,7 +214,7 @@ pub fn spellings(key: Key, physical: Option<Key>, modifiers: u8) -> Option<Vec<S
     // Rex writes a key without Shift applied. Of a symbol typed with Shift, all
     // that is known is the key's place, which is taken for a US keyboard's.
     let symbol = is_printable(key) && !between(key, Key::A, Key::Z);
-    let plain = if modifiers & model::SHIFT != 0 && symbol { place } else { key };
+    let plain = if modifiers & model::SHIFT != 0 && symbol { unshifted(place) } else { key };
     let name = match logical_text(plain) {
         Some(text) if !text.trim().is_empty() => text,
         _ if plain == Key::Escape => ESCAPE.to_owned(),
@@ -269,6 +269,20 @@ pub(super) fn modifier_bits(mods: Modifiers) -> u8 {
         | (u8::from(mods.ctrl) * model::CTRL)
         | (u8::from(mods.alt) * model::ALT)
         | (u8::from(mods.mac_cmd) * model::SUPER)
+}
+
+/// The unshifted key for a shifted symbol when it arrives without a physical key.
+fn unshifted(key: Key) -> Key {
+    match key {
+        Key::OpenCurlyBracket => Key::OpenBracket,
+        Key::CloseCurlyBracket => Key::CloseBracket,
+        Key::Plus => Key::Equals,
+        Key::Colon => Key::Semicolon,
+        Key::Pipe => Key::Backslash,
+        Key::Questionmark => Key::Slash,
+        Key::Exclamationmark => Key::Num1,
+        _ => key,
+    }
 }
 
 fn between(key: Key, first: Key, last: Key) -> bool {

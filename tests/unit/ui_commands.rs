@@ -279,12 +279,14 @@ fn a_command_is_refused_where_it_has_nothing_to_act_on() {
     // A tab of one pane has nothing to zoom, and a first tab nowhere to move back
     // to. Its pane has a tab of its own already.
     view.selected_tab = Some("t1".into());
+    assert_eq!(plan(&view, "a", "client.tab.previous", Value::Null).as_deref(), Ok("show t3"));
     assert_eq!(plan(&view, "a", "pane.zoom", Value::Null), Err("refused"));
     assert_eq!(plan(&view, "a", TO_TAB, Value::Null), Err("refused"));
     assert_eq!(plan(&view, "a", "pane.focus_next", Value::Null), Err("refused"));
     assert_eq!(plan(&view, "a", "client.tab.move.backward", Value::Null), Err("refused"));
     assert_eq!(plan(&view, "b", "pane.split.right", Value::Null), Err("refused"));
     view.selected_tab = Some("t3".into());
+    assert_eq!(plan(&view, "d", "client.tab.next", Value::Null).as_deref(), Ok("show t1"));
     assert_eq!(plan(&view, "d", "client.tab.move.forward", Value::Null), Err("refused"));
     // Without a connection there is the window itself to change, and the connection.
     view.connected = false;

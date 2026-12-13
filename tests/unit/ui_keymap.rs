@@ -196,6 +196,27 @@ fn super_chords_resolve_to_new_tab_and_select_tabs_by_physical_number() {
 }
 
 #[test]
+fn cmd_shift_brackets_resolve_to_rotating_tabs() {
+    use crate::model::{SHIFT, SUPER};
+    use eframe::egui::Key;
+
+    let map = Keymap::own();
+    let resolve_tab = |key, physical| {
+        let spelled = [input::spellings(key, physical, SHIFT | SUPER).unwrap()];
+        match resolve(&map, &[], &spelled, |_| true) {
+            Step::Run(bound) => bound.name.as_str(),
+            step => panic!("unexpected resolution: {step:?}"),
+        }
+    };
+    assert_eq!(resolve_tab(Key::OpenCurlyBracket, Some(Key::OpenBracket)), "client.tab.previous");
+    assert_eq!(resolve_tab(Key::CloseCurlyBracket, Some(Key::CloseBracket)), "client.tab.next");
+    assert_eq!(resolve_tab(Key::OpenCurlyBracket, None), "client.tab.previous");
+    assert_eq!(resolve_tab(Key::CloseCurlyBracket, None), "client.tab.next");
+    assert_eq!(resolve_tab(Key::Semicolon, Some(Key::OpenBracket)), "client.tab.previous");
+    assert_eq!(resolve_tab(Key::Quote, Some(Key::CloseBracket)), "client.tab.next");
+}
+
+#[test]
 fn modes_and_a_sequence_end_with_the_keymap_they_began_in() {
     let mut keys = Keys::default();
     keys.modes.push(("move".into(), false));

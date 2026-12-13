@@ -258,6 +258,17 @@ fn a_key_is_spelled_as_rex_spells_it() {
     assert_eq!(spellings(Key::Escape, None, 0).unwrap()[0], "esc");
     assert_eq!(key_code(Key::Escape).as_deref(), Some("escape"));
     assert_eq!(spelled(Key::K, Key::K, model::SUPER)[0], "cmd+k");
+    // Shifted bracket symbols still spell their unshifted bracket keys, even
+    // when no physical key accompanies them.
+    let tab_chord = model::SHIFT | model::SUPER;
+    assert_eq!(
+        spellings(Key::OpenCurlyBracket, None, tab_chord).unwrap(),
+        ["shift+cmd+[", "shift+cmd+[BracketLeft]"]
+    );
+    assert_eq!(
+        spellings(Key::CloseCurlyBracket, None, tab_chord).unwrap(),
+        ["shift+cmd+]", "shift+cmd+[BracketRight]"]
+    );
     // A modifier alone is no chord.
     assert_eq!(spellings(Key::ShiftLeft, Some(Key::ShiftLeft), model::SHIFT), None);
 }

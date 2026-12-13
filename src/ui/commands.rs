@@ -238,6 +238,8 @@ pub(super) const KEYS: &[(&str, &str)] = &[
     ("cmd+r", "session.refresh"),
     ("cmd+t", "client.tab.new"),
     ("alt+cmd+w", "client.tab.close"),
+    ("shift+cmd+[BracketRight]", "client.tab.next"),
+    ("shift+cmd+[BracketLeft]", "client.tab.previous"),
     ("shift+cmd+]", "client.tab.next"),
     ("shift+cmd+[", "client.tab.previous"),
     ("shift+cmd+left", "pane.split.left"),
