@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     link::{self, Kind, Link},
-    model::{Action, Pane, Sought, Tab, View},
+    model::{Action, Pane, SUPER, Sought, Tab, View},
     terminal::{Copied, Frame, Request, Scroll},
     upload::File,
 };
@@ -211,10 +211,12 @@ impl App {
         if keyboard {
             hold(ui, &response);
         }
-        // With Ctrl held, a link under the pointer is there to be followed, even in
+        // With Super held, a link under the pointer is there to be followed, even in
         // a program that takes the mouse for itself.
         let link = frame.and_then(|frame| {
-            let pointer = response.hover_pos().filter(|_| ui.input(|i| i.modifiers.ctrl))?;
+            let pointer = response
+                .hover_pos()
+                .filter(|_| self.keyboard.bits(ui.input(|i| i.modifiers)) & SUPER != 0)?;
             let (x, y) = grid.cell_at(pointer, frame);
             link::at(frame, x.into(), y.into())
         });
