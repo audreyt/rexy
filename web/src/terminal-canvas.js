@@ -80,7 +80,8 @@ function mountTerminal(canvas, ctx, target, role) {
       Object.assign(canvas, { width, height });
       grid = { ...measureGrid(g, width, height, font, dpr), stamp, damage: [] };
       if (!owner) sent = null;
-      if (!owner && screen) {
+      // The owner asks for its size, but a pane another client keeps larger is shrunk to fit, not clipped.
+      if (screen && (!owner || screen.cols > grid.cols || screen.rows > grid.rows)) {
         const w = grid.cw * screen.cols, h = grid.ch * screen.rows;
         grid.scale = max(peek ? .6 : 0, min(1, width / w, height / h));
         grid.x = max(0, round((width - grid.scale * w) / 2));

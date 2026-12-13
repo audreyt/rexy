@@ -125,6 +125,16 @@ test('frames coalesce and only the owner resizes once after two settled frames',
   expect(callbacks.size).toBe(0);
 });
 
+test('the owner scales a pane another client keeps wider than the canvas instead of clipping it', async () => {
+  const { api, g, tick, sizes } = mount({ ...frame([span('x')]), cols: 40, rows: 3 });
+  await new Promise(resolve => setImmediate(resolve));
+  api.update();
+  tick();
+  tick();
+  expect(sizes).toEqual([{ cols: 20, rows: 3, cellWidth: 10, cellHeight: 40 }]);
+  expect(g.calls.findLast(c => c[0] === 'setTransform')[1]).toBe(.5);
+});
+
 test('Peek maps letterboxed fractional drag coordinates back into the original screen without a resize', async () => {
   const { api, sizes, tick, pointer, requests } = mount(frame([]), 'peek');
   await new Promise(resolve => setImmediate(resolve));
