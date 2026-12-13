@@ -124,3 +124,100 @@ fn the_configuration_is_in_either_file_and_the_newer_name_stands_over_the_older(
     assert_eq!(families(&read_config(&home).unwrap()), ["Old"]);
     fs::remove_dir_all(&home).unwrap();
 }
+
+#[test]
+fn config_file_includes_expand_omarchy_themes_and_cjk_fallback_without_cycles() {
+    let root = std::env::temp_dir().join(format!("rexy-ghostty-includes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let user_home = root.join("home");
+    let config_home = user_home.join(".config");
+    let ghostty_dir = config_home.join("ghostty");
+    let theme_dir = user_home.join(".local/state/omarchy/current/theme");
+    fs::create_dir_all(&ghostty_dir).unwrap();
+    fs::create_dir_all(&theme_dir).unwrap();
+
+    fs::write(
+        theme_dir.join("ghostty.conf"),
+        "background = #282828\nforeground = #d4be98\ncursor-color = #d4be98\npalette = 0=#282828\npalette = 1=#ea6962\n",
+    )
+    .unwrap();
+    fs::write(ghostty_dir.join("cjk-fallback"), "font-family = \"matsunoha-tc-1.0\"\n").unwrap();
+    // Self-referential cycle should be ignored cleanly.
+    fs::write(ghostty_dir.join("cycle.conf"), "config-file = ?cycle.conf\npalette = 2=#a9b665\n")
+        .unwrap();
+    fs::write(
+        ghostty_dir.join("config"),
+        concat!(
+            "config-file = ?\"~/.local/state/omarchy/current/theme/ghostty.conf\"\n",
+            "config-file = \"?~/.config/ghostty/missing.conf\"\n",
+            "config-file = ?cycle.conf\n",
+            "font-family = \"Monaspace Neon NF\"\n",
+            "foreground = #ebdbb2\n",
+            "config-file = ?cjk-fallback\n",
+        ),
+    )
+    .unwrap();
+
+    let expanded = read_config_in(&config_home, Some(&user_home)).unwrap();
+    assert_eq!(families(&expanded), ["Monaspace Neon NF", "matsunoha-tc-1.0"]);
+    assert_eq!(
+        read(&expanded, |_| None),
+        Some(json!({
+            "background": "#282828",
+            "foreground": "#ebdbb2",
+            "cursor": "#d4be98",
+            "palette": ["0=#282828", "1=#ea6962", "2=#a9b665"],
+        }))
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn included_theme_follows_omarchy_atomic_directory_swap() {
+    let root = std::env::temp_dir().join(format!("rexy-ghostty-swap-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let user_home = root.join("home");
+    let config_home = user_home.join(".config");
+    let ghostty_dir = config_home.join("ghostty");
+    let current_dir = user_home.join(".local/state/omarchy/current");
+    let theme_dir = current_dir.join("theme");
+    let next_dir = current_dir.join("next-theme");
+    let old_dir = current_dir.join("old-theme");
+    fs::create_dir_all(&ghostty_dir).unwrap();
+    fs::create_dir_all(&theme_dir).unwrap();
+
+    fs::write(theme_dir.join("ghostty.conf"), "background = #282828\n").unwrap();
+    fs::write(
+        ghostty_dir.join("config"),
+        "config-file = ?\"~/.local/state/omarchy/current/theme/ghostty.conf\"\n",
+    )
+    .unwrap();
+
+    let mut theme = follow_in(config_home, Some(user_home));
+    let background = |color: &str| Some(json!({ "background": color }));
+    assert_eq!(*theme.borrow_and_update(), background("#282828"));
+
+    let mut next = || {
+        let began = std::time::Instant::now();
+        while !theme.has_changed().unwrap() {
+            assert!(began.elapsed() < Duration::from_secs(5), "the theme did not change");
+            thread::sleep(Duration::from_millis(10));
+        }
+        theme.borrow_and_update().clone()
+    };
+
+    // Simulate `omarchy-theme-set`: stage `next-theme` and swap it into `theme`.
+    fs::create_dir_all(&next_dir).unwrap();
+    fs::write(next_dir.join("ghostty.conf"), "background = #1a1b26\n").unwrap();
+    fs::rename(&theme_dir, &old_dir).unwrap();
+    fs::rename(&next_dir, &theme_dir).unwrap();
+    fs::remove_dir_all(&old_dir).unwrap();
+    assert_eq!(next(), background("#1a1b26"));
+
+    // Verify watches re-armed onto the newly swapped `theme` directory.
+    fs::write(theme_dir.join("ghostty.conf"), "background = #eff1f5\n").unwrap();
+    assert_eq!(next(), background("#eff1f5"));
+
+    drop(theme);
+    fs::remove_dir_all(&root).unwrap();
+}

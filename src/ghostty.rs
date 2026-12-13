@@ -28,9 +28,73 @@ pub type Theme = watch::Receiver<Option<Value>>;
 /// How long after something changes the configuration is read again: a save
 /// is several things done to a directory, and is read once they all are.
 const SETTLE: Duration = Duration::from_millis(200);
+/// Guards recursive `config-file` includes against deep or cyclic chains.
+const MAX_INCLUDE_DEPTH: usize = 16;
 
 fn var(name: &str) -> Option<OsString> {
     env::var_os(name).filter(|value| !value.is_empty())
+}
+
+fn user_home() -> Option<PathBuf> {
+    var("HOME").map(PathBuf::from)
+}
+
+/// Parse a `config-file` directive line, resolving `~/` against `user_home`
+/// and relative paths against `base`.
+fn include_target(line: &str, base: &Path, user_home: Option<&Path>) -> Option<PathBuf> {
+    if line.trim_start().starts_with('#') {
+        return None;
+    }
+    let (key, value) = line.split_once('=')?;
+    if key.trim() != "config-file" {
+        return None;
+    }
+    // Ghostty allows optional `?` either outside quotes (`?"~/..."`) or inside (`"?~/..."`).
+    let raw = value.trim();
+    let raw = raw.strip_prefix('?').unwrap_or(raw).trim();
+    let raw = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(raw).trim();
+    let raw = raw.strip_prefix('?').unwrap_or(raw).trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Some(rest) = raw.strip_prefix("~/") {
+        return Some(user_home?.join(rest));
+    }
+    if raw == "~" {
+        return user_home.map(Path::to_path_buf);
+    }
+    let path = PathBuf::from(raw);
+    Some(if path.is_absolute() { path } else { base.join(path) })
+}
+
+fn expand_file(
+    path: &Path,
+    user_home: Option<&Path>,
+    active: &mut Vec<PathBuf>,
+    depth: usize,
+    out: &mut Vec<String>,
+) -> bool {
+    if depth >= MAX_INCLUDE_DEPTH {
+        return false;
+    }
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if active.contains(&canon) {
+        return false;
+    }
+    active.push(canon);
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    for line in text.lines() {
+        if let Some(target) = include_target(line, base, user_home) {
+            expand_file(&target, user_home, active, depth + 1, out);
+        } else {
+            out.push(line.to_owned());
+        }
+    }
+    active.pop();
+    true
 }
 
 /// Ghostty's configuration, and the directory that the user's are kept under.
@@ -49,12 +113,21 @@ fn home() -> Option<PathBuf> {
 }
 
 /// The files of Ghostty's configuration under `home`, read as one, in the order
-/// Ghostty reads them. None, where there is neither.
+/// Ghostty reads them, with `config-file` includes expanded in place.
+/// None, where there is neither.
 fn read_config(home: &Path) -> Option<String> {
+    read_config_in(home, user_home().as_deref())
+}
+
+fn read_config_in(home: &Path, user_home: Option<&Path>) -> Option<String> {
     let files = ["ghostty/config", "ghostty/config.ghostty"];
-    let files: Vec<_> =
-        files.iter().filter_map(|file| fs::read_to_string(home.join(file)).ok()).collect();
-    (!files.is_empty()).then(|| files.join("\n"))
+    let mut out = Vec::new();
+    let mut active = Vec::new();
+    let mut found = false;
+    for file in files {
+        found |= expand_file(&home.join(file), user_home, &mut active, 0, &mut out);
+    }
+    found.then(|| out.join("\n"))
 }
 
 /// The theme Ghostty would use here, as it is now and as it comes to be.
@@ -70,9 +143,13 @@ pub fn theme() -> Theme {
 /// terminals have, they keep, and those still to come are given the same.
 /// Where nothing can be heard of, the theme stays as it was first read.
 fn follow(home: PathBuf) -> Theme {
+    follow_in(home, user_home())
+}
+
+fn follow_in(home: PathBuf, user_home: Option<PathBuf>) -> Theme {
     // Heard of before the first read, so that nothing changes unheard between.
-    let heard = Heard::new().filter(|heard| heard.of(&kept(&home)));
-    let (sender, theme) = watch::channel(theme_in(&home));
+    let heard = Heard::new().filter(|heard| heard.of(&kept_in(&home, user_home.as_deref())));
+    let (sender, theme) = watch::channel(theme_in(&home, user_home.as_deref()));
     let Some(mut heard) = heard else {
         return theme;
     };
@@ -80,8 +157,8 @@ fn follow(home: PathBuf) -> Theme {
         while heard.wait() && !sender.is_closed() {
             thread::sleep(SETTLE);
             // A directory made since, or one a link made since leads to.
-            heard.of(&kept(&home));
-            let Some(now) = theme_in(&home) else { continue };
+            heard.of(&kept_in(&home, user_home.as_deref()));
+            let Some(now) = theme_in(&home, user_home.as_deref()) else { continue };
             if sender.borrow().as_ref() != Some(&now) {
                 sender.send_replace(Some(now));
             }
@@ -93,16 +170,75 @@ fn follow(home: PathBuf) -> Theme {
     theme
 }
 
+fn push_unique_dir(dirs: &mut Vec<PathBuf>, dir: PathBuf) {
+    if !dir.as_os_str().is_empty() && !dirs.contains(&dir) {
+        dirs.push(dir);
+    }
+}
+
+fn collect_include_dirs(
+    path: &Path,
+    user_home: Option<&Path>,
+    active: &mut Vec<PathBuf>,
+    depth: usize,
+    dirs: &mut Vec<PathBuf>,
+) {
+    if depth >= MAX_INCLUDE_DEPTH {
+        return;
+    }
+    let Ok(text) = fs::read_to_string(path) else {
+        return;
+    };
+    let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if active.contains(&canon) {
+        return;
+    }
+    active.push(canon);
+    let base = path.parent().unwrap_or_else(|| Path::new("."));
+    for line in text.lines() {
+        let Some(target) = include_target(line, base, user_home) else {
+            continue;
+        };
+        if let Some(parent) = target.parent() {
+            push_unique_dir(dirs, parent.to_path_buf());
+            // Watch the grandparent too so atomic directory swaps (like Omarchy's
+            // `next-theme` -> `theme` rename) wake the watcher and re-arm watches.
+            if let Some(grandparent) = parent.parent() {
+                push_unique_dir(dirs, grandparent.to_path_buf());
+            }
+            if let Ok(real_parent) = fs::canonicalize(parent) {
+                push_unique_dir(dirs, real_parent);
+            }
+        }
+        if let Ok(real_target) = fs::canonicalize(&target)
+            && let Some(real_parent) = real_target.parent()
+        {
+            push_unique_dir(dirs, real_parent.to_path_buf());
+        }
+        collect_include_dirs(&target, user_home, active, depth + 1, dirs);
+    }
+    active.pop();
+}
+
 /// The directories the configuration under `home` is kept in: Ghostty's own,
-/// that of the user's themes, and where either file of the configuration
-/// really is, if it is a link to one kept elsewhere. A theme kept anywhere
-/// else is read again when one of these changes.
-fn kept(home: &Path) -> Vec<PathBuf> {
+/// that of the user's themes, where either file of the configuration really is
+/// if linked elsewhere, and the directories of any `config-file` includes.
+fn kept_in(home: &Path, user_home: Option<&Path>) -> Vec<PathBuf> {
     let own = home.join("ghostty");
     let files = [own.join("config"), own.join("config.ghostty")];
-    let real =
-        files.iter().filter_map(|file| fs::canonicalize(file).ok()?.parent().map(Path::to_owned));
-    [own.join("themes"), own].into_iter().chain(real).collect()
+    let mut dirs = vec![own.join("themes"), own];
+    for file in &files {
+        if let Ok(real) = fs::canonicalize(file)
+            && let Some(parent) = real.parent()
+        {
+            push_unique_dir(&mut dirs, parent.to_path_buf());
+        }
+    }
+    let mut active = Vec::new();
+    for file in &files {
+        collect_include_dirs(file, user_home, &mut active, 0, &mut dirs);
+    }
+    dirs
 }
 
 /// What the kernel says of directories, as their files change (inotify).
@@ -140,8 +276,8 @@ impl Heard {
 
 /// The theme Ghostty's configuration under `home` comes to, as Rex's
 /// `set_theme` takes it.
-fn theme_in(home: &Path) -> Option<Value> {
-    let config = read_config(home)?;
+fn theme_in(home: &Path, user_home: Option<&Path>) -> Option<Value> {
+    let config = read_config_in(home, user_home)?;
     // A theme is a file of that name: the user's own, or one Ghostty came with.
     let shared = var("XDG_DATA_DIRS").unwrap_or_else(|| "/usr/local/share:/usr/share".into());
     let shared: Vec<_> = env::split_paths(&shared).collect();
