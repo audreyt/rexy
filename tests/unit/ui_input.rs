@@ -42,18 +42,19 @@ fn every_key_is_named_as_the_server_names_it() {
 fn super_is_held_from_its_press_to_its_release() {
     let mut keyboard = Keyboard::default();
     let none = Modifiers::NONE;
-    let press = [key(Key::SuperLeft, true, none)];
-    keyboard.watch(&press);
+    keyboard.watch(&mut [key(Key::SuperLeft, true, none)]);
     assert_eq!(keyboard.bits(Modifiers::SHIFT), model::SHIFT | model::SUPER);
     // With it held a key types nothing, like one pressed with Ctrl.
-    let out = keyboard.translate("p", &[key(Key::A, true, none), Event::Text("a".into())]);
+    let mut events =
+        [key(Key::A, true, none), Event::Text("a".into()), key(Key::SuperLeft, false, none)];
+    keyboard.watch(&mut events);
+    assert_eq!(keyboard.bits(none), 0);
+    let out = keyboard.translate("p", &events);
     assert_eq!(out.len(), 1);
     assert_eq!(key_of(&out[0]), ("a", model::SUPER, true));
-    keyboard.watch(&[key(Key::SuperLeft, false, none)]);
-    assert_eq!(keyboard.bits(none), 0);
     // A window that loses the keyboard never hears of the release.
-    keyboard.watch(&press);
-    keyboard.watch(&[Event::WindowFocused(false)]);
+    keyboard.watch(&mut [key(Key::SuperLeft, true, none)]);
+    keyboard.watch(&mut [Event::WindowFocused(false)]);
     assert_eq!(keyboard.bits(none), 0);
 }
 

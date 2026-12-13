@@ -493,7 +493,7 @@ impl eframe::App for App {
             }
         }
         self.keyboard.settle(&mut input.events);
-        self.keyboard.watch(&input.events);
+        self.keyboard.watch(&mut input.events);
     }
 
     fn ui(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

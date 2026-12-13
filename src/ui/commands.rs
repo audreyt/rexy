@@ -231,6 +231,55 @@ pub(super) const KEYS: &[(&str, &str)] = &[
     ("ctrl+shift+b", "client.sidebar.toggle"),
     ("ctrl+shift+p", "client.palette.toggle"),
     ("ctrl+shift+x", SELECT),
+    // Rex for Mac's defaults for actions Rexy supports. Keep the Linux
+    // bindings above as fallbacks for Super chords reserved by the desktop.
+    ("cmd+n", "session.new"),
+    ("cmd+k", "session.switch"),
+    ("cmd+r", "session.refresh"),
+    ("cmd+t", "client.tab.new"),
+    ("alt+cmd+w", "client.tab.close"),
+    ("shift+cmd+]", "client.tab.next"),
+    ("shift+cmd+[", "client.tab.previous"),
+    ("shift+cmd+left", "pane.split.left"),
+    ("shift+cmd+right", "pane.split.right"),
+    ("cmd+d", "pane.split.right"),
+    ("shift+cmd+up", "pane.split.up"),
+    ("shift+cmd+down", "pane.split.down"),
+    ("shift+cmd+d", "pane.split.down"),
+    ("alt+cmd+left", "pane.focus.left"),
+    ("alt+cmd+right", "pane.focus.right"),
+    ("alt+cmd+up", "pane.focus.up"),
+    ("alt+cmd+down", "pane.focus.down"),
+    ("cmd+]", "pane.focus_next"),
+    ("cmd+[", "pane.focus_previous"),
+    ("alt+shift+cmd+left", "pane.move.left"),
+    ("alt+shift+cmd+right", "pane.move.right"),
+    ("alt+shift+cmd+up", "pane.move.up"),
+    ("alt+shift+cmd+down", "pane.move.down"),
+    ("alt+cmd+enter", floats::FLOAT),
+    ("shift+cmd+enter", "pane.zoom"),
+    ("cmd+w", "pane.close"),
+    ("cmd+p", "session.switch"),
+    ("cmd+c", "pane.copy"),
+    ("cmd+v", "pane.paste"),
+    ("cmd+a", "pane.select_all"),
+    ("shift+cmd+c", SELECT),
+    ("cmd+up", "client.prompt.previous"),
+    ("cmd+down", "client.prompt.next"),
+    ("cmd+pageup", "client.scroll.page_up"),
+    ("cmd+pagedown", "client.scroll.page_down"),
+    ("cmd+home", "client.scroll.top"),
+    ("cmd+end", "client.scroll.bottom"),
+    ("cmd+f", "client.find.open"),
+    ("cmd+g", "client.find.next"),
+    ("shift+cmd+g", "client.find.previous"),
+    ("shift+cmd+=", "client.font.increase"),
+    ("cmd+=", "client.font.increase"),
+    ("cmd+-", "client.font.decrease"),
+    ("cmd+[Digit0]", "client.font.reset"),
+    ("cmd+/", "client.sidebar.toggle"),
+    ("cmd+.", "client.sidebar.activity.toggle"),
+    ("shift+cmd+p", "client.palette.toggle"),
 ];
 
 /// The keys of the mode that selects with the keyboard, which are Vim's. Keys
@@ -371,7 +420,8 @@ pub fn request() -> Value {
     // browsers have them.
     let tab = |n: i64| {
         let args = json!({"index": if n == 9 { -1 } else { n }});
-        json!({"keys": [format!("alt+{n}")], "action": "client.tab.goto", "args": args})
+        [format!("alt+{n}"), format!("cmd+[Digit{n}]")]
+            .map(|key| json!({"keys": [key], "action": "client.tab.goto", "args": args}))
     };
     // A server lists a layer's bindings last first, and the keys of a mode
     // are said in the order it lists them.
@@ -381,7 +431,7 @@ pub fn request() -> Value {
     };
     let select = SELECT_KEYS.iter().rev().map(select);
     let bindings: Vec<Value> =
-        KEYS.iter().map(bound).chain((1..=9).map(tab)).chain(select).collect();
+        KEYS.iter().map(bound).chain((1..=9).flat_map(tab)).chain(select).collect();
     json!({"actions": actions, "defaults": [{"name": "default", "bindings": bindings}]})
 }
 

@@ -51,15 +51,19 @@ impl Keyboard {
     /// Note which Super keys are down. egui counts Super among the modifiers only
     /// on a Mac, so it is told from its own presses and releases, whatever they
     /// were meant for.
-    pub fn watch(&mut self, events: &[Event]) {
+    pub fn watch(&mut self, events: &mut [Event]) {
         for event in events {
             match event {
-                Event::Key { key, physical_key, pressed, .. } => match physical_key.unwrap_or(*key)
-                {
-                    Key::SuperLeft => self.supers[0] = *pressed,
-                    Key::SuperRight => self.supers[1] = *pressed,
-                    _ => {}
-                },
+                Event::Key { key, physical_key, pressed, modifiers, .. } => {
+                    match physical_key.unwrap_or(*key) {
+                        Key::SuperLeft => self.supers[0] = *pressed,
+                        Key::SuperRight => self.supers[1] = *pressed,
+                        _ => {}
+                    }
+                    // A chord can be pressed and released in one frame. Keep
+                    // the Super state at this event, not at the end of the batch.
+                    modifiers.mac_cmd |= self.supers.contains(&true);
+                }
                 // Its release goes to whatever window has the keyboard by then.
                 Event::WindowFocused(false) => self.supers = [false; 2],
                 _ => {}
@@ -69,8 +73,9 @@ impl Keyboard {
 
     /// The modifiers held, as bits, Super among them.
     pub fn bits(&self, modifiers: Modifiers) -> u8 {
-        let held = self.supers.contains(&true) || modifiers.mac_cmd;
-        modifier_bits(modifiers) | (u8::from(held) * model::SUPER)
+        let mut modifiers = modifiers;
+        modifiers.mac_cmd |= self.supers.contains(&true);
+        modifier_bits(modifiers)
     }
 
     pub fn translate(&mut self, pane: &str, events: &[Event]) -> Vec<Action> {
@@ -89,7 +94,7 @@ impl Keyboard {
             match event {
                 Event::Key { key, physical_key, pressed: false, modifiers, .. } => {
                     if let Some(held) = self.held.remove(&physical_key.unwrap_or(*key)) {
-                        actions.push(key_action(&held, self.bits(*modifiers), false, false));
+                        actions.push(key_action(&held, modifier_bits(*modifiers), false, false));
                     }
                 }
                 Event::Key { key, physical_key, pressed: true, modifiers, repeat } => {
@@ -110,7 +115,7 @@ impl Keyboard {
                             Event::Text(text) => Some((i, text)),
                             _ => None,
                         });
-                    let bits = self.bits(*modifiers);
+                    let bits = modifier_bits(*modifiers);
                     let chord = bits & (model::CTRL | model::SUPER) != 0;
                     let key = match text {
                         Some((i, text)) => {
@@ -259,11 +264,11 @@ pub fn remove(events: &mut Vec<Event>, taken: &[usize]) {
     });
 }
 
-/// All but Super, which `Keyboard::bits` adds.
-fn modifier_bits(mods: Modifiers) -> u8 {
+pub(super) fn modifier_bits(mods: Modifiers) -> u8 {
     (u8::from(mods.shift) * model::SHIFT)
         | (u8::from(mods.ctrl) * model::CTRL)
         | (u8::from(mods.alt) * model::ALT)
+        | (u8::from(mods.mac_cmd) * model::SUPER)
 }
 
 fn between(key: Key, first: Key, last: Key) -> bool {

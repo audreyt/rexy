@@ -116,7 +116,7 @@ impl App {
             ctx.input(|i| i.events.iter().enumerate().filter_map(press).collect());
         let mut taken = Vec::new();
         for (index, key, physical, repeat, modifiers) in presses {
-            let modifiers = self.keyboard.bits(modifiers);
+            let modifiers = input::modifier_bits(modifiers);
             let spelled = input::spellings(key, physical, modifiers);
             let key = physical.unwrap_or(key);
             if spelled.is_some_and(|spelled| self.press(ctx, view, key, repeat, spelled)) {

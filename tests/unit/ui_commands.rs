@@ -103,7 +103,7 @@ fn the_table_names_each_command_once_and_spells_its_keys_as_rex_does() {
     assert_eq!(count(&request["actions"]), COMMANDS.len() + DIRECTED.len());
     // With a key for each of nine tabs, the last of which is the last tab.
     let bindings = &request["defaults"][0]["bindings"];
-    assert_eq!(count(bindings), KEYS.len() + 9 + SELECT_KEYS.len());
+    assert_eq!(count(bindings), KEYS.len() + 18 + SELECT_KEYS.len());
     let gg = bindings.as_array().unwrap().iter().find(|bound| bound["keys"] == json!(["g", "g"]));
     assert_eq!(
         gg.cloned().unwrap(),

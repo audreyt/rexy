@@ -46,7 +46,7 @@ The sidebar lists that server, then every host it knows of. **Add Remote Host…
 
 ## Keys
 
-These are the defaults, and `rex.bind` in your home server's `init.lua` changes them. The command palette lists every action with its keys.
+Rexy also uses the [Rex for Mac shortcuts](https://www.superlogical.com/rex/docs/reference/mac-actions) for many shared actions. **Super** (the Windows or Command key) acts as **Cmd**: **Super+T** opens a tab, **Super+1** through **Super+8** select tabs by position, and **Super+9** selects the last tab. **Super+Shift+[ / ]** and **Ctrl+Tab / Ctrl+Shift+Tab** cycle tabs. If the desktop reserves a Super shortcut, use the Linux alternatives below. `rex.bind` in your home server's `init.lua` can override the defaults.
 
 | Keys | Action |
 |---|---|

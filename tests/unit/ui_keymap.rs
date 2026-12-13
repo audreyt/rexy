@@ -166,14 +166,33 @@ fn keys_are_shown_as_they_are_read_on_a_keyboard() {
     assert_eq!(map.tip("Top", "client.scroll.top"), "Top");
     let own = Keymap::own();
     // Of several, the last in the table.
-    assert_eq!(own.shortcut("client.font.increase"), "Ctrl+=");
-    assert_eq!(own.shortcut("client.tab.previous"), "Ctrl+Shift+Tab");
-    assert_eq!(own.shortcut("client.scroll.page_up"), "Shift+PageUp");
+    assert_eq!(own.shortcut("client.font.increase"), "Cmd+=");
+    assert_eq!(own.shortcut("client.tab.previous"), "Shift+Cmd+[");
+    assert_eq!(own.shortcut("client.scroll.page_up"), "Cmd+PageUp");
     assert_eq!(own.shortcut("client.tab.rename"), "");
     // A tab has the keys of its place from the first, or else from the last.
-    assert_eq!(own.tab(1, 3), "Alt+2");
-    assert_eq!(own.tab(11, 12), "Alt+9");
+    assert_eq!(own.tab(1, 3), "Cmd+2");
+    assert_eq!(own.tab(11, 12), "Cmd+9");
     assert_eq!(own.tab(9, 12), "");
+}
+
+#[test]
+fn super_chords_resolve_to_new_tab_and_select_tabs_by_physical_number() {
+    use crate::model::SUPER;
+    use eframe::egui::Key;
+
+    let map = Keymap::own();
+    let resolve_key = |key, physical| {
+        let spelled = [input::spellings(key, Some(physical), SUPER).unwrap()];
+        match resolve(&map, &[], &spelled, |_| true) {
+            Step::Run(bound) => (bound.name.as_str(), bound.args["index"].as_i64()),
+            step => panic!("unexpected resolution: {step:?}"),
+        }
+    };
+    assert_eq!(resolve_key(Key::T, Key::T), ("client.tab.new", None));
+    assert_eq!(resolve_key(Key::Num1, Key::Num1), ("client.tab.goto", Some(1)));
+    assert_eq!(resolve_key(Key::Num1, Key::Num3), ("client.tab.goto", Some(3)));
+    assert_eq!(resolve_key(Key::Num9, Key::Num9), ("client.tab.goto", Some(-1)));
 }
 
 #[test]

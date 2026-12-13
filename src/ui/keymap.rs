@@ -18,12 +18,18 @@ fn items(value: &Value) -> impl Iterator<Item = &Value> {
 
 /// A key as it is shown: `ctrl+shift+d` is `Ctrl+Shift+D`.
 pub fn shown(key: &str) -> String {
-    let word = |word: &str| match word.trim_matches(['[', ']']) {
-        "pageup" => "PageUp".to_owned(),
-        "pagedown" => "PageDown".to_owned(),
-        word => {
-            let first = word.chars().take(1).flat_map(char::to_uppercase);
-            first.chain(word.chars().skip(1)).collect()
+    let word = |word: &str| {
+        let word = word.strip_prefix('[').and_then(|key| key.strip_suffix(']')).unwrap_or(word);
+        match word {
+            "pageup" => "PageUp".to_owned(),
+            "pagedown" => "PageDown".to_owned(),
+            word => {
+                let first = word.chars().take(1).flat_map(char::to_uppercase);
+                let digit = word
+                    .strip_prefix("Digit")
+                    .filter(|digit| matches!(digit.as_bytes(), [b'0'..=b'9']));
+                digit.map_or_else(|| first.chain(word.chars().skip(1)).collect(), str::to_owned)
+            }
         }
     };
     key.split('+').map(word).collect::<Vec<_>>().join("+")
